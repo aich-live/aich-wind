@@ -80,8 +80,8 @@ dimensions are halved to preserve ratios within the building height limit.
   give A (−1.2, −1.4) and B (−0.8, −1.1) for 10 and 1 m² respectively. At 750 Pa these
   give A (−900, −1050 Pa) and B (−600, −825 Pa).
 
-Other [coefficient tests](test/audit.mjs) are regression checks. Independent verification of
+Other [coefficient tests](test/regressions.mjs) are regression checks. Independent verification of
 the full tables, geometry and simultaneous cases remains outstanding.
 
-Later work includes a verified μ-based Figure 7.13 calculation, ASCE 7, Thai DPT 1311-50,
+Not covered: a verified μ-based Figure 7.13 calculation, ASCE 7, Thai DPT 1311-50,
 canopies, free-standing walls, dominant openings, unequal hip pitches and parapet face loads.
