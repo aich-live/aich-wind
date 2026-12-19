@@ -1,4 +1,4 @@
-// EN 1991-1-4:2005+A1:2010 throughout. Checked against the consolidated PDF linked in README.
+// EN 1991-1-4:2005+A1:2010. See README for the scope of secondary checks.
 // Cells are cpe,10 then cpe,1. A scalar applies to both areas.
 export type Cell = number | readonly [number, number]
 export type Table = Record<number, readonly Cell[]>
@@ -94,9 +94,6 @@ export const hip: Table = {
   60: [-.3,-.6,-.3,[-1.2,-2],-.4,-.2],
   75: [-.3,-.6,-.3,[-1.2,-2],-.4,-.2]
 }
-
-// §7.2.9 Figure 7.13, approximate digitization (unverified exact breakpoints).
-export const openings = [[.33,.35],[.9,-.3],[.95,-.5]] as const
 
 // §7.2.6 Table 7.5 differs from Table 7.4a at F maximum, 30°.
 export const hipFront: Table = {...front, 30: [[-.5,-1.5],[-.5,-1.5],-.2,.5,.7,.4]}

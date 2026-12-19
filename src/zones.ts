@@ -2,7 +2,7 @@
 // area is the loaded area of the element under consideration, independent of zoning.
 import * as data from "./data.js";
 import { hips, rect, type Patch, type Zone } from "./geometry.js";
-import { positive, row } from "./math.js";
+import { areaCoefficient, positive, row, type Coefficient } from "./math.js";
 
 export type Building = { b: number; d: number; h: number; area: number };
 export type Roof =
@@ -10,7 +10,8 @@ export type Roof =
   | { kind: "mono"; pitch: number; direction: 0 | 90 | 180 }
   | { kind: "duo" | "hip"; pitch: number; direction: 0 | 90 };
 
-function edge({ b, d, h, area }: Building) {
+function edge({ b, d, h, area }: Building): number {
+  if (h > 15) throw new RangeError("building height h must be at most 15 m");
   positive(area);
   positive(d);
   return Math.min(positive(b), 2 * positive(h));
@@ -22,16 +23,18 @@ export function wallZones(building: Building): Zone[] {
   const e = edge(building);
   const c = row(data.walls, Math.max(0.25, h / d), area);
   const zones: Zone[] = [];
-  function add(name: string, face: string, x: number, X: number, z = 0, ze = h) {
+  function add(name: Zone["name"], face: Zone["face"], x: number, X: number, z = 0, ze = h): void {
     if (X > x) zones.push({ name, face, ze, polygon: rect(x, z, X, ze), ...c["ABCDE".indexOf(name)]! });
   }
-  for (const face of ["left", "right"]) {
+  for (const face of ["left", "right"] as const) {
     add("A", face, 0, Math.min(d, e / 5));
     add("B", face, e / 5, Math.min(d, e));
     add("C", face, e, d);
   }
   let z = 0;
-  if (h / b > 10000) throw new RangeError("outside low-rise geometry");
+  // Bound allocation before a tiny width can exhaust memory or stall floating-point addition.
+  const maxBands = 100_000;
+  if (Math.ceil(h / b) > maxBands) throw new RangeError("more than 100000 windward wall bands");
   while (z < h) {
     const top = h - z <= b ? h : Math.min(z + b, h - b > z && z > 0 ? h - b : z + b);
     add("D", "front", 0, b, z, top);
@@ -51,7 +54,7 @@ function patches({ b, d }: Building, roof: Roof, e: number): Patch[] {
   const end = across ? d / 2 : d;
   const s = Math.min(end, e / 10);
   const t = across || (mono && !side) ? end : Math.min(d, e / 2);
-  function add(name: string, x: number, X: number, y = 0, Y = b, face = "front") {
+  function add(name: Zone["name"], x: number, X: number, y = 0, Y = b, face: Zone["face"] = "front"): void {
     if (X <= x) return;
     if (split && y < b / 2 && Y > b / 2) {
       add(name, x, X, y, b / 2);
@@ -74,13 +77,26 @@ function patches({ b, d }: Building, roof: Roof, e: number): Patch[] {
 }
 
 type Coefficients = ReturnType<typeof row>;
+// Each compared pair has the same sign at each endpoint.
+function onerous(x: Coefficient, y: Coefficient, area: number): Coefficient {
+  const cpe1 = Math.abs(x.cpe1) >= Math.abs(y.cpe1) ? x.cpe1 : y.cpe1;
+  const cpe10 = Math.abs(x.cpe10) >= Math.abs(y.cpe10) ? x.cpe10 : y.cpe10;
+  return { cpe1, cpe10, cpe: areaCoefficient(cpe1, cpe10, area) };
+}
+
 function cases(roof: Roof, h: number, a: number): [string[], Coefficients[]] {
   const names = ["F", "G", "H", "I"];
   if (roof.kind === "flat") {
-    const c = row(data.flat, (roof.parapet ?? 0) / h, a);
+    const ratio = (roof.parapet ?? 0) / h;
+    let c = row(data.flat, ratio, a);
+    if (ratio > 0 && ratio < 0.025) {
+      const first = row(data.flat, 0.025, a);
+      c = c.map((v, i) => onerous(v, first[i]!, a));
+    }
     return [names, [c.slice(0, 4), [...c.slice(0, 3), c[4]!]]];
   }
   const { pitch: p, direction: w, kind: k } = roof;
+  if (k !== "mono" && k !== "duo" && k !== "hip") throw new RangeError("roof kind");
   if (w !== 0 && w !== 90 && !(k === "mono" && w === 180)) throw new RangeError("direction");
   if (k === "mono" && w === 180) return [names, [row(data.back, p, a)]];
   if (k === "mono" && w === 90) return [["Fup", "Flow", "G", "H", "I"], [row(data.monoSide, p, a)]];
@@ -94,14 +110,17 @@ function cases(roof: Roof, h: number, a: number): [string[], Coefficients[]] {
     ];
   }
   const c = row(k === "hip" ? data.hipFront : data.front, p, a);
-  const fronts = p <= 45 ? [c.slice(0, 3), c.slice(3)] : [c.slice(3)];
+  const fronts = p < 60 ? [c.slice(0, 3), c.slice(3)] : [c.slice(3)];
   if (k === "mono") return [names, fronts];
   if (k === "hip") {
     const rest = row(data.hip, p, a);
+    const jk = onerous(rest[1]!, rest[2]!, a);
+    rest[1] = jk;
+    rest[2] = jk;
     return [[...names, "J", "K", "L", "M", "N"], fronts.map((f) => f.concat(rest))];
   }
   const r = row(data.lee, p, a);
-  const rears = p <= 45 ? [r.slice(0, 2), r.slice(2)] : [r.slice(0, 2)];
+  const rears = p < 60 ? [r.slice(0, 2), r.slice(2)] : [r.slice(0, 2)];
   return [[...names, "J"], fronts.flatMap((f) => rears.map((v) => f.concat(v)))];
 }
 
@@ -110,6 +129,11 @@ export function roofZones(building: Building, roof: Roof): Zone[][] {
   const e = edge(building);
   const { b, d, h, area } = building;
   const [names, patterns] = cases(roof, h, area);
+  if (roof.kind !== "flat" && roof.direction === 0) {
+    const p = roof.pitch;
+    const bounds = p > 45 && p < 60 ? [45, 60] : p > -15 && p < -5 ? [-15, -5] : [];
+    for (const pitch of bounds) patterns.push(...cases({ ...roof, pitch }, h, area)[1]);
+  }
   const ze = roof.kind === "flat" ? h + (roof.parapet ?? 0) : h;
   const parts = roof.kind === "hip" ? hips(b, d, e, roof.direction === 90) : patches(building, roof, e);
   return patterns.map((c) => parts.map((part) => ({ ...part, ze, ...c[names.indexOf(part.name)]! })));

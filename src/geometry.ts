@@ -2,9 +2,9 @@
 // For walls the second axis is elevation.
 export type Point = [number, number];
 export type Zone = {
-  name: string;
+  name: "A" | "B" | "C" | "D" | "E" | "F" | "Flow" | "Fup" | "G" | "H" | "I" | "J" | "K" | "L" | "M" | "N";
   polygon: Point[];
-  face: string;
+  face: "left" | "right" | "front" | "rear" | "side" | "farSide";
   ze: number;
   cpe1: number;
   cpe10: number;
@@ -24,7 +24,7 @@ export function rect(x: number, y: number, X: number, Y: number): Point[] {
 
 type Plane = (x: number, y: number) => number;
 
-function clip(poly: Point[], side: Plane) {
+function clip(poly: Point[], side: Plane): Point[] {
   const result: Point[] = [];
   poly.forEach((a, i) => {
     const b = poly[(i + 1) % poly.length]!;
@@ -41,13 +41,13 @@ function clip(poly: Point[], side: Plane) {
 
 // §7.2.6 Fig 7.9. Split one half about the wind axis, then reflect.
 // For equal slopes the hip lines have unit gradient in plan.
-export function hips(b: number, d: number, e: number, parallel: boolean) {
+export function hips(b: number, d: number, e: number, parallel: boolean): Patch[] {
   if (parallel ? b > d : d > b) throw new RangeError("ridge orientation");
   const patches: Patch[] = [];
   const m = b / 2;
   const r = d / 2;
   const s = e / 10;
-  function add(name: string, face: string, ...planes: Plane[]) {
+  function add(name: Zone["name"], face: Zone["face"], ...planes: Plane[]): void {
     const poly = planes.reduce((p, f) => clip(p, f), rect(0, 0, d, m));
     if (
       poly.length < 3 ||

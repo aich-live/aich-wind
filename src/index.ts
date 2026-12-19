@@ -2,7 +2,7 @@
 // All site-specific factors are evaluated by the caller at the reference height.
 import pow from "@stdlib/math-base-special-pow";
 import ln from "@stdlib/math-base-special-ln";
-import { terrain, openings } from "./data.js";
+import { terrain } from "./data.js";
 import { positive, mix } from "./math.js";
 export { wallZones, roofZones, type Roof, type Building } from "./zones.js";
 export { areaCoefficient } from "./math.js";
@@ -11,12 +11,17 @@ export type { Zone, Point } from "./geometry.js";
 export type Terrain = keyof typeof terrain;
 
 // §4.2 (4.1)
-export function basicVelocity(vb0: number, cdir: number, cseason: number) {
+export function basicVelocity(vb0: number, cdir: number, cseason: number): number {
   return positive(cdir) * positive(cseason) * positive(vb0);
 }
 
+export type Exposure = {
+  z0: number; zmin: number; kr: number; cr: number;
+  Iv: number; vm: number; ce: number; qp: number;
+};
+
 // §§4.3–4.5, (4.3)–(4.5), (4.7)–(4.10)
-export function exposure(vb: number, z: number, category: Terrain, co = 1, kI = 1, rho = 1.25) {
+export function exposure(vb: number, z: number, category: Terrain, co = 1, kI = 1, rho = 1.25): Exposure {
   if (!Object.hasOwn(terrain, category) || !(z >= 0 && z <= 200)) throw new RangeError("terrain or z");
   const [z0, zmin] = terrain[category];
   const kr = 0.19 * pow(z0 / 0.05, 0.07);
@@ -30,30 +35,32 @@ export function exposure(vb: number, z: number, category: Terrain, co = 1, kI = 
 }
 
 // §7.2.9(6), non-dominant openings only.
-export function internalPressure(hOverD: number, mu?: number): number[] {
-  positive(hOverD);
-  if (mu === undefined) return [0.2, -0.3];
-  const [[start, p], [a, q], [b, r]] = openings;
-  if (!(mu >= start && mu <= 1)) throw new RangeError("mu outside Figure 7.13");
-  const low = mix(p, q, (mu - start) / (a - start));
-  const high = mix(p, r, (mu - start) / (b - start));
-  return [mix(low, high, (hOverD - 0.25) / 0.75)];
+export function internalPressure(): [number, number] {
+  return [0.2, -0.3];
+}
+
+// Local envelope only. Preserve the sign and use the first case on ties.
+export function governingNetPressure(qp: number, cpe: number): number {
+  const [high, low] = internalPressure();
+  const suction = netPressure(qp, cpe, high);
+  const pressure = netPressure(qp, cpe, low);
+  return Math.abs(suction) >= Math.abs(pressure) ? suction : pressure;
 }
 
 // §5.2 (5.1)–(5.2), common reference pressure. Also applies between two openings.
-export function netPressure(qp: number, cpe: number, cpi: number) {
+export function netPressure(qp: number, cpe: number, cpi: number): number {
   if (![qp, cpe, cpi].every(Number.isFinite) || qp < 0) throw new RangeError("pressure inputs");
   return qp * (cpe - cpi);
 }
 export const openingDifference = netPressure;
 
 // §7.2.2(3), simultaneous D and E only
-export function wallCorrelation(hOverD: number) {
+export function wallCorrelation(hOverD: number): number {
   return mix(0.85, 1, (positive(hOverD) - 1) / 4);
 }
 
 // §5.3 (5.3). Pass the effective D minus E coefficient for the wall resultant.
-export function overallForce(qp: number, cf: number, area: number, cscd = 1, correlation = 1) {
+export function overallForce(qp: number, cf: number, area: number, cscd = 1, correlation = 1): number {
   if (!(correlation > 0 && correlation <= 1)) throw new RangeError("correlation");
   return positive(cscd) * netPressure(qp, cf, 0) * positive(area) * correlation;
 }
