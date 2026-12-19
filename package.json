@@ -1,0 +1,32 @@
+{
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "npx aich-numcheck lint src && npm run build && node --test",
+    "pretest": "tsc -p tsconfig.lint.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "aich-numcheck": "https://codeload.github.com/aich-live/aich-numcheck/tar.gz/6ff61e564baedd80a9ef9d4835f25afcac8b0ae1",
+    "typescript": "^5.9.3"
+  },
+  "name": "aich-wind",
+  "version": "0.1.0",
+  "exports": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "@stdlib/math-base-special-ln": "^0.2.0",
+    "@stdlib/math-base-special-log10": "^0.2.0",
+    "@stdlib/math-base-special-pow": "^0.2.0"
+  }
+}

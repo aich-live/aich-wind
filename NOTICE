@@ -1,0 +1,6 @@
+aich-wind 0.1.0
+Licensed under MIT OR Apache-2.0.
+
+Numerical recommendations and equation references follow EN 1991-1-4:2005+A1:2010 (CEN).
+The project license covers this implementation. Rights in the standard remain with its owners.
+Worked calculation references are listed in README.md.
