@@ -1,0 +1,5 @@
+{
+  "name": "aich-live-wind-site",
+  "assets": { "directory": "./.vitepress/dist" },
+  "routes": [{ "pattern": "wind.aich.live", "custom_domain": true }]
+}

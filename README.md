@@ -1,87 +1,300 @@
-# aich-wind 0.1.0
+# aich-wind
 
-Wind pressures for rectangular low-rise buildings (h ≤ 15 m) using the recommended
-values in EN 1991-1-4:2005+A1:2010. ESM, TypeScript declarations, Node 22+. MIT OR Apache-2.0.
-Run `npm ci` and `npm test` to lint numerical calls, build and run the Node tests.
+Calculate wind pressures and forces on rectangular buildings up to 15 m high.
+
+[![CI](https://github.com/aich-live/aich-wind/actions/workflows/ci.yml/badge.svg)][ci]
+[![npm](https://img.shields.io/npm/v/aich-wind)](https://www.npmjs.com/package/aich-wind)
+[![License](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue)](#license)
+
+## What it does
+
+Use the recommended values in EN 1991-1-4:2005+A1:2010 to compute the following SI quantities.
+
+- Basic and mean velocity (m/s) and peak velocity pressure (Pa) under §§4.2–4.5.
+- Wall and roof zones (m), with external coefficients for a loaded area (m²) under §§7.2.1–7.2.6.
+- Internal pressure alternatives and signed net pressures (Pa) under §§7.2.9 and 5.2.
+- Overall force (N) from a supplied coefficient under §5.3.
+
+## Install
+
+Run `npm install aich-wind`. Use ES modules on Node.js 22+ on Linux, macOS or Windows.
+
+## Quick start
+
+<!-- #region quick -->
+Estimate peak pressure at a 6 m ridge in terrain III. Round to two significant figures.
 
 ```js
-import { basicVelocity, exposure, internalPressure, roofZones, netPressure } from "aich-wind";
+import { basicVelocity, exposure } from "aich-wind";
 
-const building = { b: 20, d: 12, h: 6, area: 10 };
-const vb = basicVelocity(24, 1, 1);
-const patterns = roofZones(building, { kind: "duo", pitch: 15, direction: 0 });
-const loads = patterns.flatMap(pattern =>
-  internalPressure().map(cpi =>
-    pattern.map(zone => ({
-      ...zone, cpi, w: netPressure(exposure(vb, zone.ze, "III").qp, zone.cpe, cpi)
-    }))
-  )
-);
+const vb0 = 24;
+const direction = 1;
+const season = 1;
+const vb = basicVelocity(vb0, direction, season);
+const height = 6;
+const terrain = "III";
+const { qp } = exposure(vb, height, terrain);
+console.log(Number(qp.toPrecision(2)), "Pa");
 ```
 
-Each inner list is a simultaneous load case. Preserve the pattern and the common internal case.
-Positive net pressure acts inward. The structural model applies normal loads using actual surface
-areas. Check site conditions, national annex choices and applicable load combinations independently.
+```text
+500 Pa
+```
+<!-- #endregion quick -->
 
-## Inputs and outputs
+## API
 
-- Supply national values to `basicVelocity(vb0, cdir, cseason)` in m/s and dimensionless factors.
-  `exposure(vb, z, terrain, co=1, kI=1, rho=1.25)` takes metres, a string from
-  `"0", "I", "II", "III", "IV"`, factors at z and kg/m³. It returns z0, zmin, kr, cr, Iv,
-  mean speed vm, ce and peak pressure qp in Pa. The profile floors z at zmin and ends at 200 m.
-- b is crosswind width, d downwind depth, h building height including the ridge, in metres.
-  Reorient b and d for each direction. Supply the tributary area in m² for the effect studied.
-  Each zone carries cpe1, cpe10 and cpe. `areaCoefficient(cpe1, cpe10, area)` interpolates
-  logarithmically between 1 and 10 m² and holds the endpoints outside that interval.
-- `wallZones(building)` returns A–C on each side, D on the front and E on the rear for h/d ≤ 5.
-  Polygons use local horizontal distance and elevation, starting at the upwind edge on sides.
-  D can have multiple height bands (at most 100,000 to bound memory use). ze is the reference height.
-  Clip rectangular elevations to actual gables or eaves in the structural model.
-- `roofZones(building, roof)` returns an array of zone arrays. Each polygon lists [downwind,
-  crosswind] metres from a windward corner with implicit closure. Repeated names identify pieces.
-  F–I cover flat roofs (`{kind:"flat", parapet:0}`, parapet height through 0.1h, ze = h + parapet).
-  For 0 < hp/h < 0.025, each area endpoint takes the larger magnitude of the 0.025 row and
-  linear interpolation from sharp eaves to that row. Zero height uses sharp eaves.
-- Use pitch in degrees, 5–75, with kind `mono`, `duo` or `hip`. Duo also accepts −45 through −5
-  for troughs. Direction 0 crosses the ridge or starts at the low mono eave. Direction 90 follows
-  the ridge or eaves (mono high edge at y=b). Mono 180 starts at the high eave. Duo uses J behind
-  the ridge. Equal-pitch hips require b ≥ d at 0 and d ≥ b at 90. Zones include K–N where relevant.
-  Hip bands follow Figure 7.9 with e/10 measured along plan axes and diagonal boundaries parallel
-  to the hips. Check unusual proportions separately. Pitches and aspect ratios interpolate linearly.
-  The Figure 7.9 J/K layout awaits a licensed check. Both regions use the stronger suction
-  of J and K at the requested pitch, separately for cpe,1 and cpe,10 before area interpolation.
-- At direction 0, positive coefficients act downward and negative coefficients give uplift.
-  Between 45° and 60° the windward zero branch becomes positive and the duo rear zero branch
-  becomes negative. Between −15° and −5° on troughs, the upper I/J branch crosses from suction
-  to pressure. In both open intervals the interpolated cases come first, followed by complete
-  patterns from both bounding pitches. Apply these coefficients to the actual roof geometry.
-- `internalPressure()` always returns the §7.2.9(6) alternatives +0.2 and −0.3 for distributed
-  openings without a dominant face. Figure 7.13 remains unverified.
-  `governingNetPressure(qp, cpe)` returns the signed net pressure with greater absolute value
-  for one zone (first case on ties). Do not combine local extrema into a simultaneous case.
-  `netPressure(qp,cpe,cpi)` and the helper assume common qp. If reference heights differ,
-  subtract the internal pressure evaluated at zi separately per §7.2.9(7).
-- `overallForce(qp,cf,area,cscd=1,correlation=1)` returns N for a supplied force coefficient and
-  projected area. Use `wallCorrelation(hOverD)` only for the simultaneous D/E resultant with
-  effective cf = cpeD − cpeE and common qp. For varying qp sum the band forces before reduction.
-  `openingDifference(qp,cp1,cp2)` gives signed Pa using caller-supplied facade Cp values.
+<!-- #region api -->
+Use finite numbers. Range violations below throw `RangeError`.
+**Wind profile**
 
-## Evidence and limits
+### basicVelocity
 
-[Tests](test/actions.mjs) compare these steps with public Structural Basics examples.
-The office exposure uses the published 17.1 m reference height. For zoning, all office
-dimensions are halved to preserve ratios within the building height limit.
+    basicVelocity(vb0, cdir, cseason): number
 
-- [Pitched roof](https://www.structuralbasics.com/how-to-calculate-the-wind-load-of-a-pitched-roof/)
-  at 6 m in terrain III with 24 m/s gives kr 0.215, Iv 0.334, cr 0.65, vm 15.5 m/s and qp 500 Pa.
-- [Flat roof](https://www.structuralbasics.com/how-to-calculate-the-wind-loads-of-a-flat-roof/)
-  gives vm 20.9 m/s and qp 746 Pa. Zone I at −0.2 gives −150 Pa using the rounded 750 Pa.
-- [Wall loads](https://www.structuralbasics.com/wind-load-calculation-on-walls/)
-  give A (−1.2, −1.4) and B (−0.8, −1.1) for 10 and 1 m² respectively. At 750 Pa these
-  give A (−900, −1050 Pa) and B (−600, −825 Pa).
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| vb0 | m/s | Fundamental basic wind velocity |
+| cdir | — | Direction factor |
+| cseason | — | Season factor |
 
-Other [coefficient tests](test/regressions.mjs) are regression checks. Independent verification of
-the full tables, geometry and simultaneous cases remains outstanding.
+Returns their product in m/s. Each input must be positive.
 
-Not covered: a verified μ-based Figure 7.13 calculation, ASCE 7, Thai DPT 1311-50,
-canopies, free-standing walls, dominant openings, unequal hip pitches and parapet face loads.
+### exposure
+
+    exposure(vb, z, category: Terrain, co = 1, kI = 1, rho = 1.25): Exposure
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| vb | m/s | Positive basic velocity |
+| z | m | Reference height from 0 to 200 |
+| category | — | `Terrain` string, one of `"0"`, `"I"`, `"II"`, `"III"`, `"IV"` |
+| co | — | Positive orography factor |
+| kI | — | Positive turbulence factor |
+| rho | kg/m³ | Positive air density |
+
+Unknown terrain is rejected. The profile uses at least `zmin`. `Exposure` contains these fields.
+
+| Field | Unit | Meaning |
+| --- | --- | --- |
+| z0, zmin | m | Roughness length and minimum height |
+| kr, cr | — | Terrain factor and roughness factor |
+| Iv, ce | — | Turbulence intensity and exposure factor |
+| vm | m/s | Mean speed |
+| qp | Pa | Peak velocity pressure |
+
+**Surface zones**
+
+### areaCoefficient
+
+    areaCoefficient(cpe1, cpe10, area): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| cpe1, cpe10 | — | External coefficients at 1 and 10 m² |
+| area | m² | Positive loaded area |
+
+Returns the coefficient interpolated on log₁₀(area). Holds the nearest endpoint outside 1–10 m².
+
+### wallZones
+
+    wallZones(building: Building): Zone[]
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| building.b | m | Width across wind |
+| building.d | m | Depth along wind |
+| building.h | m | Height including ridge, at most 15 |
+| building.area | m² | Loaded area for the effect studied |
+
+All `Building` fields must be positive. Reorient b and d for each wind direction.
+Rejects h/d above 5 or more than 100,000 windward bands.
+
+Returns side zones A–C where present, front bands D and rear E. Each `Zone` has a `name`, `face`,
+`polygon` of `Point` pairs, reference height `ze` (m), and external coefficients `cpe1`, `cpe10`
+and `cpe` for the requested area. A wall point is [horizontal distance, elevation] in metres.
+Measure sides from the upwind edge. Clip elevations to gables and eaves.
+
+### roofZones
+
+    roofZones(building: Building, roof: Roof): Zone[][]
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| building | m, m² | Same positive dimensions and area as above, h ≤ 15 m |
+| roof.kind | — | `flat`, `mono`, `duo` or `hip` |
+| roof.parapet | m | Flat only, defaults to zero, maximum 0.1h |
+| roof.pitch | degrees | Pitched only, 5–75 or −45 to −5 for duo troughs |
+| roof.direction | degrees | Pitched only, 0 or 90, also 180 for mono |
+
+`Roof` selects one of these shapes. Invalid kinds, table ranges and directions are rejected.
+At 0° wind crosses the ridge or starts at the low mono eave. At 90° it follows the ridge
+or eaves (mono high edge at y=b). At 180° it starts at the high eave.
+Equal-pitch hips require b ≥ d at 0° and d ≥ b at 90°.
+
+Each inner array is a simultaneous pattern. Roof points are [downwind, crosswind] metres
+from a windward corner. Polygons close implicitly. Repeated names identify pieces.
+Reference height is h plus any parapet height. Apply loads normal to the actual surface.
+
+**Pressures and forces**
+
+### internalPressure
+
+    internalPressure(): [number, number]
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| None | — | Fixed alternatives under §7.2.9(6) |
+
+Always returns `[0.2, -0.3]` for distributed openings without a dominant face.
+Apply one internal coefficient across each complete pattern.
+
+### netPressure
+
+    netPressure(qp, cpe, cpi): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| qp | Pa | Nonnegative common peak pressure |
+| cpe, cpi | — | External and internal coefficients |
+
+Returns qp × (cpe − cpi) in Pa. Positive acts inward. For different reference pressures,
+evaluate the two terms separately at their respective heights under §7.2.9(7).
+
+### governingNetPressure
+
+    governingNetPressure(qp, cpe): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| qp | Pa | Nonnegative common peak pressure |
+| cpe | — | External coefficient |
+
+Returns the signed pressure in Pa with greater magnitude, taking the first internal case on ties.
+Local extrema cannot be combined into a simultaneous pattern.
+
+### openingDifference
+
+    openingDifference(qp, cp1, cp2): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| qp | Pa | Nonnegative common peak pressure |
+| cp1, cp2 | — | Supplied facade coefficients |
+
+Alias of `netPressure`. Returns pressure at opening one minus pressure at opening two in Pa.
+
+### wallCorrelation
+
+    wallCorrelation(hOverD): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| hOverD | — | Positive height to depth ratio |
+
+Returns 0.85 through 1, rising linearly to 1 at 5 and constant thereafter.
+Use only for the simultaneous D/E resultant under §7.2.2(3).
+
+### overallForce
+
+    overallForce(qp, cf, area, cscd = 1, correlation = 1): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| qp | Pa | Nonnegative peak pressure |
+| cf | — | Force coefficient |
+| area | m² | Positive projected area |
+| cscd | — | Positive structural factor |
+| correlation | — | Reduction greater than zero and at most 1 |
+
+Returns the signed product in N. For D/E with common qp use cf = cpeD − cpeE.
+With varying qp sum band forces before applying the reduction.
+<!-- #endregion api -->
+
+## Worked examples
+
+<!-- #region worked -->
+### Flat roof suction
+
+The [office example][flat] gives 746 Pa at 17.1 m. Use its rounded 750 Pa for the
+external pressure check. Halve the office dimensions for zoning to preserve ratios within 15 m.
+
+```js
+import { exposure, roofZones, netPressure } from "aich-wind";
+
+const office = { b: 24.875, d: 10.1, h: 8.55, area: 10 };
+const [zones] = roofZones(office, { kind: "flat", parapet: 0.25 });
+const zone = zones.find(z => z.name === "I");
+console.log(Math.round(exposure(24, 17.1, "III").qp), "Pa");
+console.log(netPressure(750, zone.cpe, 0), "Pa");
+```
+
+```text
+746 Pa
+-150 Pa
+```
+
+### Wall cladding
+
+Compare 10 m² and 1 m² in the same scaled office using the [wall calculation][walls].
+Zero internal pressure isolates the external contribution.
+
+```js
+import { wallZones, netPressure } from "aich-wind";
+
+const [a, b] = wallZones({ b: 24.875, d: 10.1, h: 8.55, area: 10 });
+for (const zone of [a, b]) {
+  console.log(zone.name, netPressure(750, zone.cpe, 0), netPressure(750, zone.cpe1, 0), "Pa");
+}
+```
+
+```text
+A -900 -1050 Pa
+B -600 -825 Pa
+```
+<!-- #endregion worked -->
+
+## Validation
+
+<!-- #region validation -->
+[Action tests][actions] compare intermediate values with Structural Basics.
+The [pitched roof][pitched] gives kr 0.215, Iv 0.334, cr 0.65, vm 15.5 m/s and qp about 500 Pa.
+The [flat roof][flat] gives vm 20.9 m/s and qp 746 Pa. The [walls][walls] check both area endpoints.
+The suite has 12 action tests, 13 [regression tests][regressions] and three executable examples.
+It checks polygon areas and input bounds. Full independent verification of the tables,
+geometry and simultaneous patterns remains outstanding.
+<!-- #endregion validation -->
+
+## Limits
+
+<!-- #region limits -->
+Check site inputs, the national annex and load combinations independently. No load factors are applied.
+Figure 7.13 and the Figure 7.9 hip J/K layout remain unverified. Both J and K use the stronger
+suction at each area endpoint. Excludes dominant openings, unequal hip pitches, parapet face loads,
+canopies, free-standing walls, ASCE 7 and Thai DPT 1311-50.
+<!-- #endregion limits -->
+
+## Determinism and platforms
+
+Calculations use JavaScript numbers and fixed tables without network access or random inputs.
+CI runs on Linux x64 and ARM64, macOS and Windows.
+
+## Development
+
+Run `npm ci` and `npm test` for lint, build and tests. After `npm run build`, run
+`node --test test/examples.mjs` for the examples alone. Use `npm run site:dev` to preview
+the docs and `npm run site:build` for static output.
+
+## License
+
+MIT OR Apache-2.0. See LICENSE-MIT, LICENSE-APACHE and NOTICE.
+CEN retains rights in the standard. Worked checks credit Structural Basics.
+
+[ci]: https://github.com/aich-live/aich-wind/actions/workflows/ci.yml
+<!-- #region sources -->
+[actions]: https://github.com/aich-live/aich-wind/blob/main/test/actions.mjs
+[regressions]: https://github.com/aich-live/aich-wind/blob/main/test/regressions.mjs
+[pitched]: https://www.structuralbasics.com/how-to-calculate-the-wind-load-of-a-pitched-roof/
+[flat]: https://www.structuralbasics.com/how-to-calculate-the-wind-loads-of-a-flat-roof/
+[walls]: https://www.structuralbasics.com/wind-load-calculation-on-walls/
+<!-- #endregion sources -->
