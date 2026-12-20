@@ -237,14 +237,16 @@ console.log(netPressure(750, zone.cpe, 0), "Pa");
 ### Wall cladding
 
 Compare 10 m² and 1 m² in the same scaled office using the [wall calculation][walls].
-Zero internal pressure isolates the external contribution.
+Zero internal pressure isolates the external contribution. Round each result to the nearest pascal.
 
 ```js
 import { wallZones, netPressure } from "aich-wind";
 
 const [a, b] = wallZones({ b: 24.875, d: 10.1, h: 8.55, area: 10 });
 for (const zone of [a, b]) {
-  console.log(zone.name, netPressure(750, zone.cpe, 0), netPressure(750, zone.cpe1, 0), "Pa");
+  const at10m2 = Math.round(netPressure(750, zone.cpe, 0));
+  const at1m2 = Math.round(netPressure(750, zone.cpe1, 0));
+  console.log(zone.name, at10m2, at1m2, "Pa");
 }
 ```
 
