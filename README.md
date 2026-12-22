@@ -6,21 +6,36 @@ Calculate wind pressures and forces on rectangular buildings up to 15 m high.
 [![npm](https://img.shields.io/npm/v/aich-wind)](https://www.npmjs.com/package/aich-wind)
 [![License](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue)](#license)
 
-## What it does
+## Why use it
+<!-- #region why -->
+- Trace peak pressure back to mean speed, roughness and turbulence under EN 1991-1-4 §§4.2–4.5.
+- Draw wall bands and flat, mono-pitch, duo-pitch or hip roof zones from polygons in metres.
+- Change the loaded area to compare cladding and fastener pressures in the same zone.
+- Keep simultaneous roof patterns separate and apply one internal pressure to each pattern.
 
-Use the recommended values in EN 1991-1-4:2005+A1:2010 to compute the following SI quantities.
+The library does not select national annex values or apply load factors.
+<!-- #endregion why -->
 
-- Basic and mean velocity (m/s) and peak velocity pressure (Pa) under §§4.2–4.5.
-- Wall and roof zones (m), with external coefficients for a loaded area (m²) under §§7.2.1–7.2.6.
-- Internal pressure alternatives and signed net pressures (Pa) under §§7.2.9 and 5.2.
-- Overall force (N) from a supplied coefficient under §5.3.
+## Performance
+<!-- #region performance -->
+Each sweep sums zone forces for four winds on a 16 × 10 m house with an 8 m ridge,
+25° pitch, terrain III and 24 m/s basic speed.
+
+| Measure | Result |
+| --- | ---: |
+| Sweeps per second | @@SWEEPS_PER_SECOND@@ |
+| Milliseconds per sweep | @@MS_PER_SWEEP@@ |
+| [Structural Basics checks][actions] within tolerance | @@AGREEMENT@@ |
+
+Medians of eleven five-second runs after five seconds of warm-up on @@MACHINE@@ with @@RUNTIME@@.
+Timing excludes drawing. Checks cover [ridge][pitched], [office][flat] and [wall][walls] examples only.
+<!-- #endregion performance -->
 
 ## Install
 
 Run `npm install aich-wind`. Use ES modules on Node.js 22+ on Linux, macOS or Windows.
 
 ## Quick start
-
 <!-- #region quick -->
 Estimate peak pressure at a 6 m ridge in terrain III. Round to two significant figures.
 
@@ -43,13 +58,11 @@ console.log(Number(qp.toPrecision(2)), "Pa");
 <!-- #endregion quick -->
 
 ## API
-
 <!-- #region api -->
 Use finite numbers. Range violations below throw `RangeError`.
 **Wind profile**
 
 ### basicVelocity
-
     basicVelocity(vb0, cdir, cseason): number
 
 | Parameter | Unit | Meaning |
@@ -61,7 +74,6 @@ Use finite numbers. Range violations below throw `RangeError`.
 Returns their product in m/s. Each input must be positive.
 
 ### exposure
-
     exposure(vb, z, category: Terrain, co = 1, kI = 1, rho = 1.25): Exposure
 
 | Parameter | Unit | Meaning |
@@ -86,7 +98,6 @@ Unknown terrain is rejected. The profile uses at least `zmin`. `Exposure` contai
 **Surface zones**
 
 ### areaCoefficient
-
     areaCoefficient(cpe1, cpe10, area): number
 
 | Parameter | Unit | Meaning |
@@ -97,7 +108,6 @@ Unknown terrain is rejected. The profile uses at least `zmin`. `Exposure` contai
 Returns the coefficient interpolated on log₁₀(area). Holds the nearest endpoint outside 1–10 m².
 
 ### wallZones
-
     wallZones(building: Building): Zone[]
 
 | Parameter | Unit | Meaning |
@@ -116,7 +126,6 @@ and `cpe` for the requested area. A wall point is [horizontal distance, elevatio
 Measure sides from the upwind edge. Clip elevations to gables and eaves.
 
 ### roofZones
-
     roofZones(building: Building, roof: Roof): Zone[][]
 
 | Parameter | Unit | Meaning |
@@ -139,18 +148,12 @@ Reference height is h plus any parapet height. Apply loads normal to the actual 
 **Pressures and forces**
 
 ### internalPressure
-
     internalPressure(): [number, number]
 
-| Parameter | Unit | Meaning |
-| --- | --- | --- |
-| None | — | Fixed alternatives under §7.2.9(6) |
-
-Always returns `[0.2, -0.3]` for distributed openings without a dominant face.
+Under §7.2.9(6), returns `[0.2, -0.3]` for distributed openings without a dominant face.
 Apply one internal coefficient across each complete pattern.
 
 ### netPressure
-
     netPressure(qp, cpe, cpi): number
 
 | Parameter | Unit | Meaning |
@@ -162,7 +165,6 @@ Returns qp × (cpe − cpi) in Pa. Positive acts inward. For different reference
 evaluate the two terms separately at their respective heights under §7.2.9(7).
 
 ### governingNetPressure
-
     governingNetPressure(qp, cpe): number
 
 | Parameter | Unit | Meaning |
@@ -174,7 +176,6 @@ Returns the signed pressure in Pa with greater magnitude, taking the first inter
 Local extrema cannot be combined into a simultaneous pattern.
 
 ### openingDifference
-
     openingDifference(qp, cp1, cp2): number
 
 | Parameter | Unit | Meaning |
@@ -185,7 +186,6 @@ Local extrema cannot be combined into a simultaneous pattern.
 Alias of `netPressure`. Returns pressure at opening one minus pressure at opening two in Pa.
 
 ### wallCorrelation
-
     wallCorrelation(hOverD): number
 
 | Parameter | Unit | Meaning |
@@ -196,7 +196,6 @@ Returns 0.85 through 1, rising linearly to 1 at 5 and constant thereafter.
 Use only for the simultaneous D/E resultant under §7.2.2(3).
 
 ### overallForce
-
     overallForce(qp, cf, area, cscd = 1, correlation = 1): number
 
 | Parameter | Unit | Meaning |
@@ -212,7 +211,6 @@ With varying qp sum band forces before applying the reduction.
 <!-- #endregion api -->
 
 ## Worked examples
-
 <!-- #region worked -->
 ### Flat roof suction
 
@@ -257,7 +255,6 @@ B -600 -825 Pa
 <!-- #endregion worked -->
 
 ## Validation
-
 <!-- #region validation -->
 [Action tests][actions] compare intermediate values with Structural Basics.
 The [pitched roof][pitched] gives kr 0.215, Iv 0.334, cr 0.65, vm 15.5 m/s and qp about 500 Pa.
@@ -268,7 +265,6 @@ geometry and simultaneous patterns remains outstanding.
 <!-- #endregion validation -->
 
 ## Limits
-
 <!-- #region limits -->
 Check site inputs, the national annex and load combinations independently. No load factors are applied.
 Figure 7.13 and the Figure 7.9 hip J/K layout remain unverified. Both J and K use the stronger
