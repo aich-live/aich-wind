@@ -23,11 +23,11 @@ Each sweep sums zone forces for four winds on a 16 × 10 m house with an 8 m rid
 
 | Measure | Result |
 | --- | ---: |
-| Sweeps per second | @@SWEEPS_PER_SECOND@@ |
-| Milliseconds per sweep | @@MS_PER_SWEEP@@ |
-| [Structural Basics checks][actions] within tolerance | @@AGREEMENT@@ |
+| Sweeps per second | 13,519 |
+| Milliseconds per sweep | 0.074 |
+| [Structural Basics checks][actions] within tolerance | 13 of 13 |
 
-Medians of eleven five-second runs after five seconds of warm-up on @@MACHINE@@ with @@RUNTIME@@.
+Medians of eleven five-second runs after five seconds of warm-up on Intel Xeon Platinum 8255C at 2.50 GHz (Linux x64) with Node.js v22.23.3.
 Timing excludes drawing. Checks cover [ridge][pitched], [office][flat] and [wall][walls] examples only.
 <!-- #endregion performance -->
 
