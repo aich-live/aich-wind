@@ -6,6 +6,12 @@ Calculate wind pressures and forces on rectangular buildings up to 15 m high.
 [![npm](https://img.shields.io/npm/v/aich-wind)](https://www.npmjs.com/package/aich-wind)
 [![License](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue)](#license)
 
+[![Duo-pitch house with wind pressure zones and the resulting forces](https://raw.githubusercontent.com/aich-live/aich-wind/main/docs/demo.webp)](https://wind.aich.live)
+
+**[Live demo](https://wind.aich.live)** · [Guide](https://wind.aich.live/guide) · [Examples](https://wind.aich.live/examples) · [API](https://wind.aich.live/api) · [Validation](https://wind.aich.live/validation)
+
+**Speed:** zone forces for four wind directions in 0.074 ms. [Conditions and more figures](#performance)
+
 ## Why use it
 <!-- #region why -->
 - Trace peak pressure back to mean speed, roughness and turbulence under EN 1991-1-4 §§4.2–4.5.
