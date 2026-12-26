@@ -25,8 +25,10 @@ or trough pitches strictly between −15° and −5° can change sign. The inter
 come first, followed by both bounding pitches. Keep the actual geometry for every pattern.
 
 For each pattern evaluate both §7.2.9 internal cases. Use one common internal case at a time.
+On a roof overhang use the coefficient of the adjacent wall instead of the internal one (§7.2.1).
 Under §5.2 positive pressure acts inward and negative roof pressure produces uplift.
 Use actual surface areas for normal loads and projected area for §5.3 force coefficients.
+Add friction for wind along a long building, under the condition named in the limits.
 
 ## Limits
 

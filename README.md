@@ -151,13 +151,21 @@ Each inner array is a simultaneous pattern. Roof points are [downwind, crosswind
 from a windward corner. Polygons close implicitly. Repeated names identify pieces.
 Reference height is h plus any parapet height. Apply loads normal to the actual surface.
 
+The coefficients cover the top side only. The underside of a roof overhang takes the pressure of the
+wall zone beside it (§7.2.1(3)), so pass that wall's coefficient to `netPressure` as `cpi`. In zone F
+of a 10° duo-pitch roof the net coefficient at the windward eave is −2.0 to −2.1, not −1.5.
+
 **Pressures and forces**
 
 ### internalPressure
     internalPressure(): [number, number]
 
-Under §7.2.9(6), returns `[0.2, -0.3]` for distributed openings without a dominant face.
-Apply one internal coefficient across each complete pattern.
+Returns `[0.2, -0.3]`. §7.2.9(6) Note 2 allows this pair for a building without a dominant face
+where the distribution of its openings cannot be estimated. If the openings are known, take the
+coefficient from Figure 7.13, which this library does not calculate. It can be more severe: without
+an opening to windward it is −0.5 at h/d = 1, and the net coefficient on wall D is 1.3 instead of 1.1.
+Apply one internal coefficient across each complete pattern. `governingNetPressure` uses this pair.
+It covers neither the underside of a roof overhang (see `roofZones`) nor friction (see `overallForce`).
 
 ### netPressure
     netPressure(qp, cpe, cpi): number
@@ -214,6 +222,11 @@ Use only for the simultaneous D/E resultant under §7.2.2(3).
 
 Returns the signed product in N. For D/E with common qp use cf = cpeD − cpeE.
 With varying qp sum band forces before applying the reduction.
+
+The result has no friction. §5.3(4) allows that only while the surfaces parallel to the wind have at
+most four times the area of the windward and leeward surfaces together. Beyond that add
+cfr × qp × Afr (§7.5), where Afr is the parallel surface farther from the upwind edge than the
+smaller of 2b and 4h.
 <!-- #endregion api -->
 
 ## Worked examples
@@ -276,6 +289,17 @@ Check site inputs, the national annex and load combinations independently. No lo
 Figure 7.13 and the Figure 7.9 hip J/K layout remain unverified. Both J and K use the stronger
 suction at each area endpoint. Excludes dominant openings, unequal hip pitches, parapet face loads,
 canopies, free-standing walls, ASCE 7 and Thai DPT 1311-50.
+
+Three parts of EN 1991-1-4 are left to the caller:
+
+- **Friction** (§§5.3, 7.5) counts when the surfaces parallel to the wind exceed four times the area
+  of the windward and leeward surfaces together. On a gabled house 6 m wide, 24 m long, 3 m to the
+  eaves and 5 m to the ridge, friction from wind along the ridge adds 16 to 31% to the D/E wall
+  force for coefficients of 0.02 to 0.04.
+- **Roof overhangs** (§7.2.1) take the pressure of the adjacent wall on the underside, not the
+  internal pressure. The net uplift on the strip along the windward eave can be 33 to 40% higher.
+- **Internal pressure** (§7.2.9) is the fixed pair +0.2 and −0.3. It holds only where the
+  distribution of the openings cannot be estimated. Known openings can give a more severe value.
 <!-- #endregion limits -->
 
 ## Determinism and platforms

@@ -34,7 +34,7 @@ export function exposure(vb: number, z: number, category: Terrain, co = 1, kI = 
   return { z0, zmin, kr, cr, Iv, vm, ce, qp };
 }
 
-// §7.2.9(6), non-dominant openings only.
+// §7.2.9(6) Note 2, no dominant face and an opening distribution that cannot be estimated.
 export function internalPressure(): [number, number] {
   return [0.2, -0.3];
 }
