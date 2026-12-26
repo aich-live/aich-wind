@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Name friction, roof overhangs and the condition for the internal pressure pair in the limits
+  and at the functions concerned. Wind calculations are unchanged.
+
 ## 0.1.1
 
 - Document the public API and check three examples against their printed output.
